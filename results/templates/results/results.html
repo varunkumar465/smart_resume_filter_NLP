@@ -1,0 +1,225 @@
+{% load resume_filters %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Results – Smart Resume Filter</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #f0f2f8; min-height: 100vh; padding: 30px 20px; color: #2d2d2d; }
+
+    .header { max-width: 1100px; margin: 0 auto 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; }
+    h1 { font-size: 1.7rem; color: #3b4cb8; }
+    .back-btn { text-decoration: none; background: #3b4cb8; color: white; padding: 9px 18px; border-radius: 8px; font-size: 0.88rem; font-weight: 600; }
+    .back-btn:hover { background: #2d3a99; }
+
+    /* JD filter bar */
+    .filter-bar { max-width: 1100px; margin: 0 auto 20px; background: white; border-radius: 10px; padding: 14px 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .filter-bar label { font-size: 0.85rem; color: #555; font-weight: 600; white-space: nowrap; }
+    .filter-bar select { padding: 8px 12px; border: 1.5px solid #dde1f5; border-radius: 7px; font-size: 0.88rem; color: #333; outline: none; }
+    .filter-bar button { background: #3b4cb8; color: white; border: none; padding: 8px 16px; border-radius: 7px; font-size: 0.88rem; cursor: pointer; font-weight: 600; }
+
+    /* Stat bar */
+    .stats { max-width: 1100px; margin: 0 auto 20px; display: flex; gap: 14px; flex-wrap: wrap; }
+    .stat { background: white; border-radius: 10px; padding: 14px 20px; flex: 1; min-width: 140px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); text-align: center; }
+    .stat .num { font-size: 1.8rem; font-weight: 700; color: #3b4cb8; }
+    .stat .lbl { font-size: 0.78rem; color: #888; margin-top: 2px; }
+
+    /* Table */
+    .table-wrap { max-width: 1100px; margin: 0 auto; background: white; border-radius: 14px; box-shadow: 0 4px 18px rgba(0,0,0,0.07); overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; }
+    th { background: #3b4cb8; color: white; padding: 13px 14px; font-size: 0.85rem; font-weight: 600; text-align: left; }
+    td { padding: 12px 14px; font-size: 0.88rem; border-bottom: 1px solid #f0f2f8; vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f8f9ff; }
+
+    /* Score badge */
+    .score-badge {
+      display: inline-block; padding: 4px 10px; border-radius: 20px;
+      font-weight: 700; font-size: 0.95rem; min-width: 56px; text-align: center;
+    }
+    .score-high { background: #e6f9ef; color: #1a7a45; }
+    .score-mid  { background: #fff8e1; color: #b07800; }
+    .score-low  { background: #ffeaea; color: #b00020; }
+
+    /* Score bar */
+    .bar-wrap { margin-top: 6px; }
+    .bar-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 0.75rem; color: #666; }
+    .bar-bg { flex: 1; background: #eef0fb; border-radius: 4px; height: 7px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 4px; transition: width .6s; }
+    .bar-tfidf { background: #3b4cb8; }
+    .bar-skill { background: #27ae60; }
+    .bar-kw    { background: #e67e22; }
+
+    /* Tags */
+    .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+    .tag { font-size: 0.72rem; padding: 2px 8px; border-radius: 12px; font-weight: 500; }
+    .tag-green { background: #e6f9ef; color: #1a7a45; }
+    .tag-red   { background: #ffeaea; color: #b00020; }
+    .tag-gray  { background: #f0f0f0; color: #666; }
+
+    .resume-link { color: #3b4cb8; text-decoration: none; font-size: 0.82rem; }
+    .resume-link:hover { text-decoration: underline; }
+    .del-btn { color: #c0392b; text-decoration: none; font-size: 0.82rem; font-weight: 600; }
+    .del-btn:hover { text-decoration: underline; }
+
+    .empty { text-align: center; padding: 60px 20px; color: #999; }
+    .empty .icon { font-size: 3rem; margin-bottom: 14px; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1>📊 Resume Analysis Results</h1>
+  <a href="/" class="back-btn">← Upload More</a>
+</div>
+
+<!-- JD Filter -->
+<form method="GET" action="{% url 'results' %}">
+  <div class="filter-bar">
+    <label>Filter by JD:</label>
+    <select name="jd">
+      <option value="">— All Resumes —</option>
+      {% for jd in job_descriptions %}
+      <option value="{{ jd.id }}" {% if selected_jd and selected_jd.id == jd.id %}selected{% endif %}>
+        {{ jd.title }}
+      </option>
+      {% endfor %}
+    </select>
+    <button type="submit">Filter</button>
+    {% if selected_jd %}<a href="{% url 'results' %}" style="color:#3b4cb8;font-size:0.85rem;text-decoration:none;">✕ Clear</a>{% endif %}
+  </div>
+</form>
+
+{% if selected_jd %}
+<div style="max-width:1100px;margin:0 auto 16px;background:#eef1ff;border-radius:8px;padding:10px 16px;font-size:0.86rem;color:#3b4cb8;">
+  Showing results for: <strong>{{ selected_jd.title }}</strong>
+</div>
+{% endif %}
+
+{% if results %}
+
+<!-- Stats -->
+{% with total=results|length %}
+<div class="stats">
+  <div class="stat"><div class="num">{{ total }}</div><div class="lbl">Total Resumes</div></div>
+  <div class="stat"><div class="num">{{ results.0.score|floatformat:1 }}%</div><div class="lbl">Top Score</div></div>
+  <div class="stat"><div class="num">{{ results|count_high_scorers }}</div><div class="lbl">Candidates ≥ 60%</div></div>
+</div>
+{% endwith %}
+
+<!-- Table -->
+<div class="table-wrap">
+  <table>
+    <tr>
+      <th>#</th>
+      <th>Candidate</th>
+      <th>Match Score</th>
+      <th>Score Breakdown</th>
+      <th>Matched Skills</th>
+      <th>Missing Skills</th>
+      <th>Resume</th>
+      <th>Action</th>
+    </tr>
+    {% for r in results %}
+    <tr>
+      <td style="color:#aaa;font-weight:600;">{{ forloop.counter }}</td>
+
+      <!-- Name / Email / Phone -->
+      <td>
+        <div style="font-weight:600;color:#222;">{{ r.name }}</div>
+        {% if r.email %}<div style="color:#777;font-size:0.78rem;">{{ r.email }}</div>{% endif %}
+        {% if r.phone %}<div style="color:#777;font-size:0.78rem;">{{ r.phone }}</div>{% endif %}
+        {% if r.job %}<div style="color:#3b4cb8;font-size:0.75rem;margin-top:3px;">📋 {{ r.job.title }}</div>{% endif %}
+      </td>
+
+      <!-- Overall score badge -->
+      <td>
+        {% if r.score >= 60 %}
+          <span class="score-badge score-high">{{ r.score|floatformat:1 }}%</span>
+        {% elif r.score >= 35 %}
+          <span class="score-badge score-mid">{{ r.score|floatformat:1 }}%</span>
+        {% else %}
+          <span class="score-badge score-low">{{ r.score|floatformat:1 }}%</span>
+        {% endif %}
+      </td>
+
+      <!-- Breakdown bars -->
+      <td>
+        {% if r.job %}
+        <div class="bar-wrap">
+          <div class="bar-row">
+            <span style="width:52px">TF-IDF</span>
+            <div class="bar-bg"><div class="bar-fill bar-tfidf" style="width:{{ r.tfidf_score }}%"></div></div>
+            <span>{{ r.tfidf_score|floatformat:0 }}%</span>
+          </div>
+          <div class="bar-row">
+            <span style="width:52px">Skills</span>
+            <div class="bar-bg"><div class="bar-fill bar-skill" style="width:{{ r.skill_score }}%"></div></div>
+            <span>{{ r.skill_score|floatformat:0 }}%</span>
+          </div>
+          <div class="bar-row">
+            <span style="width:52px">Keywords</span>
+            <div class="bar-bg"><div class="bar-fill bar-kw" style="width:{{ r.keyword_score }}%"></div></div>
+            <span>{{ r.keyword_score|floatformat:0 }}%</span>
+          </div>
+        </div>
+        {% else %}
+        <span style="font-size:0.78rem;color:#aaa;font-style:italic;">No JD selected</span>
+        {% endif %}
+      </td>
+
+      <!-- Matched skills -->
+      <td>
+        <div class="tags">
+          {% if r.skills %}
+            {% for skill in r.skills|split_pipe %}
+              <span class="tag tag-green">{{ skill }}</span>
+            {% endfor %}
+          {% else %}
+            <span class="tag tag-gray">None</span>
+          {% endif %}
+        </div>
+      </td>
+
+      <!-- Missing skills -->
+      <td>
+        <div class="tags">
+          {% if r.missing_skills %}
+            {% for skill in r.missing_skills|split_pipe %}
+              <span class="tag tag-red">{{ skill }}</span>
+            {% endfor %}
+          {% else %}
+            <span class="tag tag-green">✓ All matched</span>
+          {% endif %}
+        </div>
+      </td>
+
+      <!-- Resume download -->
+      <td>
+        {% if r.resume_file %}
+          <a class="resume-link" href="{{ r.resume_file.url }}" target="_blank">📄 View</a>
+        {% else %}—{% endif %}
+      </td>
+
+      <!-- Delete -->
+      <td>
+        <a class="del-btn" href="{% url 'delete_resume' r.id %}"
+           onclick="return confirm('Delete {{ r.name }}?')">🗑 Delete</a>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+{% else %}
+<div class="table-wrap">
+  <div class="empty">
+    <div class="icon">📭</div>
+    <p>No results found. <a href="/" style="color:#3b4cb8;">Upload resumes →</a></p>
+  </div>
+</div>
+{% endif %}
+
+</body>
+</html>
